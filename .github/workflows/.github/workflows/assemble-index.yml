@@ -1,0 +1,36 @@
+name: assemble-index
+on:
+  push:
+    paths:
+      - '.github/workflows/assemble-index.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch new index.html with fallback to previous version
+        run: |
+          set -e
+          URL="https://drive.google.com/uc?export=download&id=1bH8ZXTVbBiMT8GDEdsABpSTps8hzMttU"
+          EXPECT="13cd24f098b97bd115248f507e975b45c1a516b454849ca10f96f26abeadbc80"
+          if curl -fsSL "$URL" -o index.html && [ "$(sha256sum index.html | awk '{print $1}')" = "$EXPECT" ]; then
+            echo "Fetched new v7.10 index.html"
+          else
+            echo "Falling back to previous index.html from git history"
+            curl -fsSL "https://raw.githubusercontent.com/ponelson/piano/c3ff31ff9eec30766bed12938b699d77cf9194a6/index.html" -o index.html
+          fi
+          wc -c index.html
+      - name: Commit and push
+        run: |
+          git config user.name "ponelson"
+          git config user.email "ponelson@users.noreply.github.com"
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Update index.html (fetched by workflow)"
+          git push
